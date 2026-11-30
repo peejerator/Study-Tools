@@ -57,7 +57,7 @@ function place(n) {
 	if (period === 1) return { period, group: n === 1 ? 1 : 18, block: 's' };
 	if (period <= 3) {
 		if (i < 2) return { period, group: i + 1, block: 's' };
-		return { period, group: i + 10, block: 'p' };
+		return { period, group: i + 11, block: 'p' };
 	}
 	if (period <= 5) {
 		if (i < 2) return { period, group: i + 1, block: 's' };
