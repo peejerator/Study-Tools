@@ -14,6 +14,9 @@ windows.
 - **Name ↔ symbol**: you get a symbol and type the name, or a name and type the symbol, at random.
 - **Atomic number**: you get an element and type its number, or a number and type the element's symbol or name.
   The numbers are hidden on the table; Easy shows the symbols and tells you to go higher or lower.
+
+  Name ↔ symbol and Atomic number ask both ways round at random, or always one way if you choose it under the
+  question types. Each way keeps its own best scores.
 - **Pick the category**: an element lights up and you pick its category from four. The wrong choices are the
   ones it's most easily mixed up with.
 - **Find them all**: click every element of a kind on the table, a round for each category and then the gases

@@ -228,6 +228,7 @@ body {
 .seg button { font: inherit; font-weight: 600; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--bg-lift); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .seg button:hover { color: var(--fg); }
+.seg.way button { font-size: 12px; padding: 7px 4px; line-height: 1.25; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--fg); background: var(--bg-lift); border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px 10px; cursor: pointer; }
 .btn:hover { border-color: var(--scan); }
@@ -419,6 +420,9 @@ body {
         <button type="button" data-v="all">Find them all</button>
       </div>
       <p class="hint" id="formatHint" style="margin-top:7px"></p>
+      <div id="wayBox" hidden>
+        <div class="seg way" id="waySeg" role="group" aria-label="Which way round" style="margin-top:10px"></div>
+      </div>
       <div id="predBox" hidden>
         <label class="check"><input type="checkbox" id="predicted"> Include elements 109–118</label>
         <p class="hint" style="margin-top:4px">Their categories and states are only predicted. <span id="predHint"></span></p>

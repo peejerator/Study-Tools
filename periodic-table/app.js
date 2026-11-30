@@ -69,6 +69,19 @@ const state = {
 	// Pick the category and Find them all: ask about 109–118 too, by their predicted categories and states
 	predicted: store.get('predicted', false) === true,
 };
+// Name ↔ symbol and Atomic number: both ways round at random, or always one way (session.dir is what's typed)
+const WAYS = {
+	name: [['both', 'Both'], ['name', 'Symbol → name'], ['sym', 'Name → symbol']],
+	number: [['both', 'Both'], ['num', 'Element → number'], ['el', 'Number → element']],
+};
+{
+	const saved = store.get('ways', {});
+	state.ways = {};
+	for (const [f, opts] of Object.entries(WAYS)) {
+		state.ways[f] = oneOf(saved && typeof saved === 'object' ? saved[f] : null, opts.map((o) => o[0]), 'both');
+	}
+}
+const wayOf = () => (WAYS[state.format] ? state.ways[state.format] : 'both');
 const FORMAT_LABEL = {
 	click: 'Click the element', type: 'Type the symbol', name: 'Name ↔ symbol', number: 'Atomic number', pick: 'Pick the category', all: 'Find them all',
 };
@@ -378,7 +391,7 @@ function showQuestion() {
 	session.wrongPicks = new Set();
 	// Name ↔ symbol and Atomic number: either way round, at random
 	const flip = Math.random() < 0.5;
-	session.dir = state.format === 'number' ? (flip ? 'num' : 'el') : flip ? 'name' : 'sym';
+	session.dir = wayOf() !== 'both' ? wayOf() : state.format === 'number' ? (flip ? 'num' : 'el') : flip ? 'name' : 'sym';
 	// Find them all: what's been clicked in this round, and after it the missed ones still to click (Practice)
 	session.round = state.format === 'all' ? { found: new Set(), wrong: new Set(), left: null } : null;
 	if (state.format === 'pick') {
@@ -689,7 +702,8 @@ function endRound() {
 	toast(`You missed ${them}.`, 'bad');
 	renderAll();
 }
-const bestKey = () => `${state.mode}|${state.format}|${state.level}|${state.set}${state.predicted && usesPredicted() ? '|predicted' : ''}`;
+const bestKey = () =>
+	`${state.mode}|${state.format}|${state.level}|${state.set}${state.predicted && usesPredicted() ? '|predicted' : ''}${wayOf() !== 'both' ? '|' + wayOf() : ''}`;
 function finishSession() {
 	session.end = performance.now();
 	session.current = null;
@@ -944,6 +958,18 @@ function renderPanel() {
 	$('formatHint').textContent = FORMAT_HINT[state.format];
 	$('levelHint').textContent = LEVEL_HINT[state.format][state.level];
 	$('predBox').hidden = !usesPredicted();
+	$('wayBox').hidden = !WAYS[state.format];
+	if (WAYS[state.format] && $('waySeg').dataset.format !== state.format) {
+		$('waySeg').dataset.format = state.format;
+		$('waySeg').replaceChildren(...WAYS[state.format].map(([v, label]) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.dataset.v = v;
+			b.textContent = label;
+			return b;
+		}));
+	}
+	for (const b of $('waySeg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === wayOf()));
 	$('predicted').checked = state.predicted;
 	$('predHint').textContent = state.format === 'pick'
 		? 'Off: they’re left out. On: they’re asked, by their predicted categories.'
@@ -991,6 +1017,7 @@ function confirmEnd(what, go) {
 }
 const WHAT = {
 	mode: 'Changing the mode', format: 'Changing the questions', level: 'Changing the difficulty', set: 'Changing the set', predicted: 'Changing which elements are asked',
+	way: 'Changing which way round',
 };
 function setSetting(key, v, noStart) {
 	confirmEnd(WHAT[key], () => {
@@ -1006,6 +1033,15 @@ for (const [seg, key] of [['modeSeg', 'mode'], ['formatSeg', 'format'], ['levelS
 		if (b && b.dataset.v !== state[key]) setSetting(key, b.dataset.v);
 	});
 }
+$('waySeg').addEventListener('click', (ev) => {
+	const b = ev.target.closest('button[data-v]');
+	if (!b || b.dataset.v === wayOf()) return;
+	confirmEnd(WHAT.way, () => {
+		state.ways = { ...state.ways, [state.format]: b.dataset.v };
+		store.set('ways', state.ways);
+		startSession();
+	});
+});
 $('predicted').addEventListener('change', (ev) => {
 	const v = ev.target.checked;
 	ev.target.checked = state.predicted; // until it's done: a running test asks first
