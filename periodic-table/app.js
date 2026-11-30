@@ -58,6 +58,16 @@ const SETS = [
 	{ id: 'bf', label: 'Lanthanides & actinides', test: (e) => e.block === 'f' },
 ];
 const SET_BY_ID = new Map(SETS.filter((s) => s.id).map((s) => [s.id, s]));
+// Sets can be combined, as regions can in the geography tools: 'p1+p2+p3' is everything in any of them.
+// All elements covers the rest, so it's never combined.
+const SET_ORDER = SETS.filter((s) => s.id).map((s) => s.id);
+function normSet(ids) {
+	const ks = [...new Set(ids)].filter((k) => SET_BY_ID.has(k));
+	if (!ks.length || ks.includes('all')) return 'all';
+	return ks.sort((a, b) => SET_ORDER.indexOf(a) - SET_ORDER.indexOf(b)).join('+');
+}
+const setIds = (v) => v.split('+');
+const validSet = (v) => (typeof v === 'string' && setIds(v).every((k) => SET_BY_ID.has(k)) ? normSet(setIds(v)) : 'all');
 
 /* ---------------- settings ---------------- */
 const oneOf = (v, list, d) => (list.includes(v) ? v : d);
@@ -65,7 +75,8 @@ const state = {
 	mode: oneOf(store.get('mode', 'study'), ['study', 'practice', 'test'], 'study'),
 	format: oneOf(store.get('format', 'click'), ['click', 'type', 'name', 'number', 'pick', 'all'], 'click'),
 	level: oneOf(store.get('level', 'easy'), ['easy', 'hard'], 'easy'),
-	set: SET_BY_ID.has(store.get('set', 'all')) ? store.get('set', 'all') : 'all',
+	set: validSet(store.get('set', 'all')),
+	mix: store.get('mixSets', false) === true, // the rail's Combine toggle: a click adds or takes away a set
 	// Pick the category and Find them all: ask about 109–118 too, by their predicted categories and states
 	predicted: store.get('predicted', false) === true,
 };
@@ -85,7 +96,14 @@ const wayOf = () => (WAYS[state.format] ? state.ways[state.format] : 'both');
 const FORMAT_LABEL = {
 	click: 'Click the element', type: 'Type the symbol', name: 'Name ↔ symbol', number: 'Atomic number', pick: 'Pick the category', all: 'Find them all',
 };
-const setOf = () => SET_BY_ID.get(state.set);
+let setMemo = null;
+function setOf() {
+	if (!setMemo || setMemo.id !== state.set) {
+		const parts = setIds(state.set).map((k) => SET_BY_ID.get(k));
+		setMemo = { id: state.set, test: (e) => parts.some((s) => s.test(e)) };
+	}
+	return setMemo;
+}
 // Pick the category leaves out the elements from meitnerium (109) on, unless they're included: their categories
 // are only predicted
 const askable = (e) => state.format !== 'pick' || !e.predicted || state.predicted;
@@ -887,6 +905,18 @@ function renderStats() {
 const railButtons = new Map();
 function buildRail() {
 	const rail = $('rail');
+	const mix = document.createElement('button');
+	mix.type = 'button';
+	mix.className = 'mix';
+	mix.id = 'mixBtn';
+	mix.title = 'Pick several sets at once (or Ctrl/Cmd-click a set)';
+	mix.textContent = 'Combine sets';
+	mix.addEventListener('click', () => {
+		state.mix = !state.mix;
+		store.set('mixSets', state.mix);
+		renderRail();
+	});
+	rail.appendChild(mix);
 	for (const s of SETS) {
 		if (s.head) {
 			const h = document.createElement('div');
@@ -898,16 +928,27 @@ function buildRail() {
 		const b = document.createElement('button');
 		b.type = 'button';
 		b.innerHTML = `<span>${s.label}${s.sub ? `<small>${s.sub}</small>` : ''}</span><em></em>`;
-		b.addEventListener('click', () => s.id !== state.set && setSetting('set', s.id));
+		b.addEventListener('click', (ev) => {
+			let next = s.id;
+			// Combine on, or Ctrl/Cmd/Shift-click: add the set to the ones chosen, or take it away
+			if (s.id !== 'all' && (state.mix || ev.ctrlKey || ev.metaKey || ev.shiftKey)) {
+				const cur = state.set === 'all' ? [] : setIds(state.set);
+				next = normSet(cur.includes(s.id) ? cur.filter((k) => k !== s.id) : [...cur, s.id]);
+			}
+			if (next !== state.set) setSetting('set', next);
+		});
 		rail.appendChild(b);
 		railButtons.set(s.id, b);
 	}
 }
 // each set's count (Pick the category has fewer), and which is picked
 function renderRail() {
+	const chosen = setIds(state.set);
+	$('mixBtn').setAttribute('aria-pressed', String(state.mix));
 	for (const [id, b] of railButtons) {
 		const s = SET_BY_ID.get(id);
-		b.setAttribute('aria-pressed', String(id === state.set));
+		b.setAttribute('aria-pressed', String(chosen.includes(id)));
+		b.title = state.mix || id === 'all' ? '' : 'Ctrl/Cmd-click to add it to the sets you have';
 		b.querySelector('em').textContent = ELEMENTS.filter((e) => s.test(e) && (state.mode === 'study' || askable(e))).length;
 	}
 }
