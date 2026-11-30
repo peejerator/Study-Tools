@@ -1,8 +1,10 @@
 # Periodic Table
 
-Learn the 118 elements: where each one is in the periodic table, its symbol and its category. It looks and works
-like the geography tools (Study, Practice, Test, Easy and Hard), but has its own code. It uses only the shared
-`../js/` files: saved progress, the folded setting explanations, and the Preferences and Keys windows.
+Learn the 118 elements: where each one is in the periodic table, its symbol, its number and its category. It
+looks and works like the geography tools (Study, Practice, Test, Easy and Hard), but has its own code. It uses
+only the shared `../js/` files: saved progress, the folded setting explanations, and the Preferences and Keys
+windows.
+
 
 - **Study**: click any element, or step through the set with the arrows, to see its name, symbol, number,
   category, group, period, block, atomic weight, state at room temperature and electron configuration. The
@@ -10,17 +12,28 @@ like the geography tools (Study, Practice, Test, Easy and Hard), but has its own
 - **Click the element**: you get an element's name and click it on the table.
 - **Type the symbol**: an element lights up on a blank table and you type its symbol or its name.
 - **Name ↔ symbol**: you get a symbol and type the name, or a name and type the symbol, at random.
+- **Atomic number**: you get an element and type its number, or a number and type the element's symbol or name.
+  The numbers are hidden on the table; Easy shows the symbols and tells you to go higher or lower.
 - **Pick the category**: an element lights up and you pick its category from four. The wrong choices are the
-  ones it's most easily mixed up with. Elements 109–118 are left out because their categories are only predicted.
+  ones it's most easily mixed up with.
+- **Find them all**: click every element of a kind on the table, a round for each category and then the gases
+  and the liquids at room temperature. Rounds with nothing to find in the set are left out. A point for each one
+  found, less one for each wrong click; Easy counts down how many are left, Hard has you press Done.
+
+Elements 109–118 have only predicted categories and states. By default Pick the category leaves them out and
+Find them all lets you click them without needing them. **Include elements 109–118** (shown for those two)
+asks them by their predicted categories and states, with its own best scores.
 
 **Sets** (down the left): all elements, the first 20 or 36, the main groups (s and p blocks), each period, the
 transition metals (d block) and the lanthanides and actinides (f block).
 
 **Easy** shows the atomic numbers on the table and keeps answered elements coloured. It lets you keep guessing
-typed answers, and a name misspelled by a letter or two scores half a point. **Hard** gives a blank table and
-one try. Practice puts the elements you've missed most first and brings misses back until you get them right.
+typed answers or leave one for later (**Later**, or Shift+Enter), and a name misspelled by a letter or two
+scores half a point. **Hard** gives a blank table and one try. In both, Enter with nothing typed shows the
+answer. Practice puts the elements you've missed most first and brings misses back until you get them right.
 Test asks each element once, timed, and keeps the best score for each set, question type and difficulty.
 Everything is saved in the browser (`ss1.periodic-table.*` in localStorage).
+
 
 ## Files
 

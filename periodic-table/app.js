@@ -1,5 +1,5 @@
 // Periodic Table: Study, Practice and Test over the 118 elements, in the way of the geography tools (World
-// Capitals' app.js): a set of elements picked on the left, four kinds of question, misses that come back in
+// Capitals' app.js): a set of elements picked on the left, six kinds of question, misses that come back in
 // Practice, and a timed Test whose best score is kept for each set. The elements are data/elements.json
 // (built by scripts/build-elements.mjs from PubChem).
 const $ = (id) => document.getElementById(id);
@@ -63,14 +63,41 @@ const SET_BY_ID = new Map(SETS.filter((s) => s.id).map((s) => [s.id, s]));
 const oneOf = (v, list, d) => (list.includes(v) ? v : d);
 const state = {
 	mode: oneOf(store.get('mode', 'study'), ['study', 'practice', 'test'], 'study'),
-	format: oneOf(store.get('format', 'click'), ['click', 'type', 'name', 'pick'], 'click'),
+	format: oneOf(store.get('format', 'click'), ['click', 'type', 'name', 'number', 'pick', 'all'], 'click'),
 	level: oneOf(store.get('level', 'easy'), ['easy', 'hard'], 'easy'),
 	set: SET_BY_ID.has(store.get('set', 'all')) ? store.get('set', 'all') : 'all',
+	// Pick the category and Find them all: ask about 109–118 too, by their predicted categories and states
+	predicted: store.get('predicted', false) === true,
 };
-const FORMAT_LABEL = { click: 'Click the element', type: 'Type the symbol', name: 'Name ↔ symbol', pick: 'Pick the category' };
+const FORMAT_LABEL = {
+	click: 'Click the element', type: 'Type the symbol', name: 'Name ↔ symbol', number: 'Atomic number', pick: 'Pick the category', all: 'Find them all',
+};
 const setOf = () => SET_BY_ID.get(state.set);
-// Pick the category leaves out the elements from meitnerium (109) on: their categories are only predicted
-const askable = (e) => state.format !== 'pick' || !e.predicted;
+// Pick the category leaves out the elements from meitnerium (109) on, unless they're included: their categories
+// are only predicted
+const askable = (e) => state.format !== 'pick' || !e.predicted || state.predicted;
+const usesPredicted = () => state.format === 'pick' || state.format === 'all';
+const pred = (e) => (e.predicted ? ' (predicted)' : '');
+const keyOf = (item) => item.id ?? item.n; // an element, or a round of Find them all
+
+// Find them all: a round for each category, and for the gases and the liquids at room temperature
+const PLURAL = {
+	alkali: 'alkali metals', alkaline: 'alkaline earth metals', transition: 'transition metals', post: 'post-transition metals',
+	metalloid: 'metalloids', nonmetal: 'nonmetals', halogen: 'halogens', noble: 'noble gases', lanthanide: 'lanthanides', actinide: 'actinides',
+};
+const ROUNDS = [
+	...Object.keys(PLURAL).map((k) => ({ id: 'cat:' + k, label: 'The ' + PLURAL[k], test: (e) => e.cat === k })),
+	{ id: 'state:gas', label: 'The gases', note: 'At room temperature.', test: (e) => e.state === 'gas' },
+	{ id: 'state:liquid', label: 'The liquids', note: 'At room temperature.', test: (e) => e.state === 'liquid' },
+];
+// this set's rounds: what has to be found, and what may be (109–118, only predicted, unless they're included).
+// A round with nothing to find in this set is left out.
+function roundsInSet() {
+	return ROUNDS.map((r) => {
+		const hits = ELEMENTS.filter((e) => inSet(e) && r.test(e));
+		return { ...r, required: hits.filter((e) => !e.predicted || state.predicted), optional: hits.filter((e) => e.predicted && !state.predicted) };
+	}).filter((r) => r.required.length);
+}
 const inSet = (e) => setOf().test(e);
 const scope = () => ELEMENTS.filter((e) => inSet(e) && (state.mode === 'study' || askable(e)));
 
@@ -201,17 +228,32 @@ function renderTable() {
 			out = !status;
 		} else if (study) {
 			sel = studyCur && studyCur.n === e.n;
+		} else if (session && state.format === 'all') {
+			// Find them all: this round's finds and wrong clicks, and after it the ones missed, lit up
+			const rd = session.round;
+			if (rd) {
+				status = rd.found.has(e.n) ? 'ok' : rd.wrong.has(e.n) ? 'bad' : null;
+				lit = !!rd.left && rd.left.has(e.n);
+			}
+			showSym = showNum = easy || !!status || lit;
 		} else if (session) {
 			out = out || !askable(e);
 			const cur = session.current;
 			const isCur = cur && cur.n === e.n;
 			if (easy) status = session.result.get(e.n) || null;
 			const shown = isCur && (session.phase === 'reveal' || session.busy); // revealed after a miss, or just answered
-			// asked about by pointing at it: it lights up
-			lit = isCur && (state.format === 'type' || state.format === 'pick' || shown);
-			// Pick the category shows the symbols (the question is the category); the others only those answered
-			showSym = state.format === 'pick' || !!status || shown;
-			showNum = easy || state.format === 'pick' || !!status;
+			if (state.format === 'number') {
+				// the numbers are the question: hidden until answered. Easy shows the symbols.
+				lit = shown;
+				showSym = easy || !!status || shown;
+				showNum = !!status || shown;
+			} else {
+				// asked about by pointing at it: it lights up
+				lit = isCur && (state.format === 'type' || state.format === 'pick' || shown);
+				// Pick the category shows the symbols (the question is the category); the others only those answered
+				showSym = state.format === 'pick' || !!status || shown;
+				showNum = easy || state.format === 'pick' || !!status;
+			}
 		}
 		b.classList.toggle('ok', status === 'ok');
 		b.classList.toggle('bad', status === 'bad');
@@ -222,9 +264,40 @@ function renderTable() {
 		b.classList.toggle('sel', sel);
 		b.classList.toggle('out', out);
 		b.title = study || review ? `${e.name} (${e.sym}), ${e.n}` : '';
-		b.setAttribute('aria-label', study || review || showSym ? `${e.name}, ${e.n}` : showNum ? `Element ${e.n}` : 'Element');
+		const label = study || review || (showSym && showNum) ? `${e.name}, ${e.n}` : showSym ? e.name : showNum ? `Element ${e.n}` : 'Element';
+		b.setAttribute('aria-label', label);
+	}
+	followTile();
+}
+// On phones the table is wider than the screen and scrolls sideways (the tiles stay big enough to tap). When the
+// lit or selected tile changes, it's scrolled into view; a fade marks each side with more table beyond it.
+let followed = null;
+function followTile() {
+	const board = $('board');
+	const t = $('ptable').querySelector('.el.lit, .el.sel');
+	const n = t ? [...tiles].find(([, b]) => b === t)[0] : null;
+	if (n === followed) return;
+	followed = n;
+	if (!t || board.scrollWidth <= board.clientWidth) return;
+	const bb = board.getBoundingClientRect();
+	const tb = t.getBoundingClientRect();
+	const pad = 24;
+	if (tb.left < bb.left + pad || tb.right > bb.right - pad) {
+		board.scrollTo({ left: board.scrollLeft + tb.left - bb.left - (bb.width - tb.width) / 2, behavior: 'smooth' });
 	}
 }
+function markEdges() {
+	const board = $('board');
+	const max = board.scrollWidth - board.clientWidth;
+	board.classList.toggle('more-left', max > 1 && board.scrollLeft > 1);
+	board.classList.toggle('more-right', max > 1 && board.scrollLeft < max - 1);
+}
+$('board').addEventListener('scroll', markEdges, { passive: true });
+addEventListener('resize', () => {
+	markEdges();
+	followed = null; // after a turn of the phone, find it again
+	followTile();
+});
 
 /* ---------------- Study ---------------- */
 let studyItems = [], studyCur = null;
@@ -254,7 +327,7 @@ function describe(e) {
 /* ---------------- Practice and Test ---------------- */
 let session = null, sessionSeq = 0, review = null, timer = null;
 const statKey = (n) => `${state.format}:${n}`;
-const typed = () => state.format === 'type' || state.format === 'name';
+const typed = () => state.format === 'type' || state.format === 'name' || state.format === 'number';
 const typeEasy = () => typed() && state.level === 'easy';
 const pickEasy = () => state.format === 'pick' && state.level === 'easy';
 function startSession(onlyNs) {
@@ -266,14 +339,14 @@ function startSession(onlyNs) {
 		renderAll();
 		return;
 	}
-	let items = scope();
-	if (onlyNs) items = items.filter((e) => onlyNs.includes(e.n));
+	let items = state.format === 'all' ? roundsInSet() : scope();
+	if (onlyNs) items = items.filter((x) => onlyNs.includes(keyOf(x)));
 	shuffle(items);
 	if (state.mode === 'practice') {
 		// the ones missed most before come first
 		const hist = store.get('stats', {});
-		const weak = (e) => {
-			const h = hist[statKey(e.n)];
+		const weak = (x) => {
+			const h = hist[statKey(keyOf(x))];
 			return h ? h[1] - h[0] * 0.5 : 0;
 		};
 		items = items.map((e, i) => [e, weak(e), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
@@ -281,7 +354,7 @@ function startSession(onlyNs) {
 	session = {
 		id: ++sessionSeq, items, queue: items.slice(), total: items.length, done: 0, attempts: 0, correct: 0, streak: 0,
 		start: performance.now(), end: null, current: null, phase: 'ask', everMissed: new Set(), result: new Map(),
-		busy: false, tried: new Set(), dir: 'name', choices: [], wrongPicks: new Set(),
+		busy: false, tried: new Set(), dir: 'name', choices: [], wrongPicks: new Set(), round: null, pts: 0,
 	};
 	startTimer();
 	nextItem();
@@ -303,13 +376,17 @@ function showQuestion() {
 	const e = session.current;
 	session.phase = 'ask';
 	session.wrongPicks = new Set();
-	// Name ↔ symbol: either way round, at random
-	session.dir = Math.random() < 0.5 ? 'name' : 'sym';
+	// Name ↔ symbol and Atomic number: either way round, at random
+	const flip = Math.random() < 0.5;
+	session.dir = state.format === 'number' ? (flip ? 'num' : 'el') : flip ? 'name' : 'sym';
+	// Find them all: what's been clicked in this round, and after it the missed ones still to click (Practice)
+	session.round = state.format === 'all' ? { found: new Set(), wrong: new Set(), left: null } : null;
 	if (state.format === 'pick') {
 		const wrong = shuffle(CONFUSED[e.cat].slice()).slice(0, 3);
 		session.choices = shuffle([e.cat, ...wrong]);
 	}
 	$('answer').value = '';
+	$('answer').classList.remove('is-bad');
 	renderAll();
 	if (typed()) focusAnswer();
 }
@@ -342,6 +419,7 @@ function onTile(e) {
 		return renderAll();
 	}
 	if (!session || !session.current || session.busy) return;
+	if (state.format === 'all') return roundClick(e);
 	if (state.format !== 'click') return; // the other questions are answered in the card
 	if (!inSet(e)) return toast('That one isn’t in this set.', 'bad');
 	const cur = session.current;
@@ -370,9 +448,22 @@ function onTile(e) {
 }
 // a typed answer: right (exactly, or close: misspelled by a letter or two, Easy only), or what was typed instead
 function check(cur, text) {
+	const easy = state.level === 'easy';
+	const way = (n) => (easy && state.format === 'number' ? ` Go ${n < cur.n ? 'higher' : 'lower'}.` : '');
+	if (state.format === 'number' && session.dir === 'num') {
+		const t = text.trim();
+		if (!/^\d+$/.test(t)) return { ok: false, msg: 'Type its atomic number, from 1 to 118.' };
+		const v = Number(t);
+		if (v === cur.n) return { ok: true };
+		const other = BY_N.get(v);
+		if (!easy) return { ok: false, msg: 'Not that one.' };
+		return { ok: false, msg: other ? `${v} is ${other.name} (${other.sym}).${way(v)}` : v > 118 ? 'There are only 118. Go lower.' : 'Go higher.' };
+	}
+	if (state.format === 'number' && /^\d+$/.test(text.trim())) return { ok: false, msg: 'Type its symbol or name, not a number.' };
 	const t = fold(text);
-	const wantSym = state.format === 'type' || session.dir === 'sym';
-	const wantName = state.format === 'type' || session.dir === 'name';
+	const either = state.format === 'type' || state.format === 'number';
+	const wantSym = either || session.dir === 'sym';
+	const wantName = either || session.dir === 'name';
 	const names = [cur.name, ...(cur.alt || [])].map(fold);
 	if (wantSym && t === cur.sym.toLowerCase()) return { ok: true };
 	if (wantName && names.includes(t)) return { ok: true };
@@ -386,7 +477,7 @@ function check(cur, text) {
 	let msg;
 	if (state.format === 'name' && session.dir === 'sym' && other && other.n === cur.n) msg = `Type the symbol: ${cur.name}’s, not its name.`;
 	else if (state.format === 'name' && session.dir === 'name' && other && other.n === cur.n) msg = 'Type the name, not the symbol.';
-	else if (other && state.level === 'easy') msg = `${esc(text.trim())}: that’s ${other.name} (${other.sym}), number ${other.n}.`;
+	else if (other && state.level === 'easy') msg = `${esc(text.trim())}: that’s ${other.name} (${other.sym}), number ${other.n}.${way(other.n)}`;
 	else if (!other && state.level === 'easy') msg = `${esc(text.trim())} isn’t an element’s ${wantSym && wantName ? 'symbol or name' : wantSym ? 'symbol' : 'name'}.`;
 	else msg = 'Not that one.';
 	return { ok: false, msg };
@@ -394,12 +485,8 @@ function check(cur, text) {
 function submitAnswer(text) {
 	if (!session || !session.current || session.busy || !typed() || review) return;
 	const cur = session.current;
-	// Enter with nothing typed: Easy leaves this one for later, Hard gives up on it
-	if (!text.trim()) {
-		if (session.phase !== 'reveal' && typeEasy()) moveQuestion();
-		else skip();
-		return;
-	}
+	// Enter with nothing typed gives up on it and shows the answer (Later, or Shift+Enter, leaves it for later)
+	if (!text.trim()) return skip();
 	const res = check(cur, text);
 	if (session.phase === 'reveal') {
 		if (res.ok) {
@@ -459,7 +546,7 @@ function pickChoice(cat) {
 		renderChoices();
 	} else {
 		session.wrongPicks.add(cat);
-		toast(`${cur.name} is ${article(catName(cur))} ${catName(cur).toLowerCase()}.`, 'bad');
+		toast(`${cur.name} is ${article(catName(cur))} ${catName(cur).toLowerCase()}${pred(cur)}.`, 'bad');
 		missed(cur);
 	}
 	renderStats();
@@ -472,6 +559,7 @@ function badInput() {
 }
 // the answer to type, for the reveal
 function answerOf(e) {
+	if (state.format === 'number' && session.dir === 'num') return `<b>${e.n}</b>`;
 	if (state.format === 'name' && session.dir === 'sym') return `<b>${e.sym}</b>`;
 	if (state.format === 'name') return `<b>${e.name}</b>`;
 	return `<b>${e.sym}</b> or <b>${e.name}</b>`;
@@ -485,8 +573,8 @@ function gotIt(cur, close = false) {
 	flash(cur.n, close ? 'close' : 'ok');
 	pulsePrompt(close ? 'close' : 'ok');
 	if (close) toast(`Nearly: it’s spelled <b>${cur.name}</b>. Half a point.`, 'close');
-	else if (state.format === 'type' || state.format === 'name') toast(`<b>${cur.name}</b> (${cur.sym}), number ${cur.n}.`, 'ok');
-	else if (state.format === 'pick') toast(`Yes: ${cur.name} is ${article(catName(cur))} ${catName(cur).toLowerCase()}.`, 'ok');
+	else if (typed()) toast(`<b>${cur.name}</b> (${cur.sym}), number ${cur.n}.`, 'ok');
+	else if (state.format === 'pick') toast(`Yes: ${cur.name} is ${article(catName(cur))} ${catName(cur).toLowerCase()}${pred(cur)}.`, 'ok');
 	session.busy = true;
 	renderAll();
 	later(state.mode === 'test' ? 450 : 800);
@@ -514,39 +602,136 @@ function missed(cur) {
 function skip() {
 	if (state.mode === 'study' || !session || !session.current || session.busy || review) return;
 	if (session.phase === 'reveal') return nextItem();
+	if (state.format === 'all') return endRound(); // Show me, or Done on Hard
 	session.attempts++;
 	const cur = session.current;
 	toast(`It’s <b>${cur.name}</b> (${cur.sym}), number ${cur.n}${state.format === 'pick' ? `: ${catName(cur).toLowerCase()}` : ''}.`);
 	missed(cur);
 	renderStats();
 }
-const bestKey = () => `${state.mode}|${state.format}|${state.level}|${state.set}`;
+/* ---------------- Find them all ---------------- */
+const inRound = (list, e) => list.some((x) => x.n === e.n);
+function roundClick(e) {
+	const cur = session.current;
+	const rd = session.round;
+	const easy = state.level === 'easy';
+	if (!inSet(e)) return toast('That one isn’t in this set.', 'bad');
+	if (session.phase === 'reveal') {
+		// Practice, after a miss: click the missed ones to go on
+		if (!rd.left.has(e.n)) return toast('Click the lit ones to go on.', 'bad');
+		rd.left.delete(e.n);
+		flash(e.n, 'ok');
+		if (!rd.left.size) {
+			session.busy = true;
+			later(450);
+		}
+		return renderAll();
+	}
+	if (rd.found.has(e.n) || rd.wrong.has(e.n)) return;
+	session.attempts++;
+	if (inRound(cur.required, e) || inRound(cur.optional, e)) {
+		rd.found.add(e.n);
+		session.correct++;
+		flash(e.n, 'ok');
+		if (inRound(cur.optional, e)) toast(`${e.name}: yes, by its predicted ${cur.id.startsWith('cat:') ? 'category' : 'state'}.`, 'ok');
+		if (easy && cur.required.every((x) => rd.found.has(x.n))) return endRound();
+	} else {
+		rd.wrong.add(e.n);
+		session.streak = 0;
+		flash(e.n, 'bad');
+		pulsePrompt('bad');
+		const what = cur.id.startsWith('cat:') ? `${article(catName(e))} ${catName(e).toLowerCase()}` : `${article(e.state)} ${e.state} at room temperature`;
+		toast(easy ? `${e.name} (${e.sym}) is ${what}${pred(e)}.` : 'Not that one.', 'bad');
+	}
+	renderAll();
+}
+// the end of a round: all found (Easy), Done (Hard) or Show me. Only the first try at a round scores: a point for
+// each one found, less one for each wrong click.
+function endRound() {
+	const cur = session.current;
+	const rd = session.round;
+	const missedEls = cur.required.filter((e) => !rd.found.has(e.n));
+	if (!session.result.has(cur.id)) {
+		session.result.set(cur.id, { found: [...rd.found], wrong: [...rd.wrong], missed: missedEls.map((e) => e.n) });
+		session.pts += Math.max(0, cur.required.length - missedEls.length - rd.wrong.size);
+		recordStat(cur.id, !missedEls.length && !rd.wrong.size);
+	}
+	const n = missedEls.length;
+	const them = n === 1 ? 'one' : String(n);
+	session.busy = true;
+	if (!n && !rd.wrong.size) {
+		session.done++;
+		session.streak++;
+		pulsePrompt('ok');
+		toast(`All ${cur.required.length} found.`, 'ok');
+		renderAll();
+		return later(state.mode === 'test' ? 600 : 900);
+	}
+	session.streak = 0;
+	pulsePrompt(n ? 'bad' : 'close');
+	session.everMissed.add(cur.id);
+	rd.left = new Set(missedEls.map((e) => e.n));
+	if (state.mode === 'test') {
+		session.done++;
+		if (n) toast(`You missed ${them}: ${n === 1 ? 'it’s' : 'they’re'} lit up.`, 'bad');
+		renderAll();
+		return later(n ? 1800 : 900);
+	}
+	// Practice: it comes back a few rounds later
+	session.queue.splice(Math.min(3, session.queue.length), 0, cur);
+	if (!n) {
+		toast(`All found, but ${rd.wrong.size} wrong ${rd.wrong.size === 1 ? 'click' : 'clicks'}: it’ll come back.`, 'close');
+		renderAll();
+		return later(1300);
+	}
+	session.busy = false;
+	session.phase = 'reveal';
+	toast(`You missed ${them}.`, 'bad');
+	renderAll();
+}
+const bestKey = () => `${state.mode}|${state.format}|${state.level}|${state.set}${state.predicted && usesPredicted() ? '|predicted' : ''}`;
 function finishSession() {
 	session.end = performance.now();
 	session.current = null;
 	stopTimer();
 	const ms = session.end - session.start;
-	const statusOf = (e) => (session.everMissed.has(e.n) ? 'bad' : session.result.get(e.n) === 'close' ? 'close' : 'ok');
-	const status = new Map(session.items.map((e) => [e.n, statusOf(e)]));
-	const count = (st) => session.items.filter((e) => status.get(e.n) === st).length;
-	const close = count('close');
-	const firstTry = session.total - session.everMissed.size - close / 2;
 	const acc = session.attempts ? Math.round((100 * session.correct) / session.attempts) : 0;
-	const score = state.mode === 'test' ? session.correct : firstTry;
+	let status, score, total, ok, close, bad;
+	if (state.format === 'all') {
+		// each element by the first try at its rounds: found, clicked by mistake, or missed
+		status = new Map();
+		ok = close = bad = 0;
+		for (const r of session.result.values()) {
+			for (const n of r.found) ok++, status.has(n) || status.set(n, 'ok');
+			for (const n of r.wrong) close++, status.get(n) !== 'bad' && status.set(n, 'close');
+			for (const n of r.missed) bad++, status.set(n, 'bad');
+		}
+		score = session.pts;
+		total = session.items.reduce((sum, r) => sum + r.required.length, 0);
+	} else {
+		const statusOf = (e) => (session.everMissed.has(e.n) ? 'bad' : session.result.get(e.n) === 'close' ? 'close' : 'ok');
+		status = new Map(session.items.map((e) => [e.n, statusOf(e)]));
+		const count = (st) => session.items.filter((e) => status.get(e.n) === st).length;
+		[ok, close, bad] = [count('ok'), count('close'), count('bad')];
+		score = state.mode === 'test' ? session.correct : session.total - session.everMissed.size - close / 2;
+		total = session.total;
+	}
 	const all = store.get('best', {});
 	const prev = all[bestKey()];
-	if (session.total && (!prev || score > prev.score || (score === prev.score && ms < prev.ms))) {
-		all[bestKey()] = { score, total: session.total, ms };
+	if (total && (!prev || score > prev.score || (score === prev.score && ms < prev.ms))) {
+		all[bestKey()] = { score, total, ms };
 		store.set('best', all);
 	}
-	const missedNs = session.items.filter((e) => session.everMissed.has(e.n)).map((e) => e.n);
-	review = { status, score, total: session.total, ok: count('ok'), close, bad: count('bad'), acc, ms, best: all[bestKey()], missedNs };
+	const missedNs = session.items.filter((x) => session.everMissed.has(keyOf(x))).map(keyOf);
+	review = { status, score, total, ok, close, bad, acc, ms, best: all[bestKey()], missedNs };
 	$('rOk').textContent = review.ok;
 	$('rClose').textContent = review.close;
 	$('rCloseKey').hidden = !review.close;
 	$('rBad').textContent = review.bad;
-	$('rOkLabel').textContent = state.mode === 'test' || typeEasy() || pickEasy() ? 'correct' : 'first try';
-	$('rBadLabel').textContent = typeEasy() || pickEasy() ? 'gave up' : state.mode === 'test' ? 'missed' : 'needed help';
+	const findAll = state.format === 'all';
+	$('rCloseLabel').textContent = findAll ? 'wrong clicks' : 'misspelled (½ point)';
+	$('rOkLabel').textContent = findAll ? 'found' : state.mode === 'test' || typeEasy() || pickEasy() ? 'correct' : 'first try';
+	$('rBadLabel').textContent = findAll ? 'missed' : typeEasy() || pickEasy() ? 'gave up' : state.mode === 'test' ? 'missed' : 'needed help';
 	$('rPractice').hidden = !missedNs.length;
 	renderAll();
 	$('sTime').textContent = fmtTime(ms);
@@ -597,10 +782,28 @@ function renderPrompt() {
 	} else if (session && session.current) {
 		const e = session.current;
 		const reveal = session.phase === 'reveal';
-		eyebrow = reveal ? 'Here it is' : `${state.mode === 'test' ? 'Test' : 'Practice'} · ${FORMAT_LABEL[state.format]}`;
+		eyebrow = reveal ? (state.format === 'all' ? 'Here they are' : 'Here it is') : `${state.mode === 'test' ? 'Test' : 'Practice'} · ${FORMAT_LABEL[state.format]}`;
 		meta = `${session.done} of ${session.total}`;
 		bar = session.total ? session.done / session.total : 0;
-		if (state.format === 'click') {
+		if (state.format === 'all') {
+			const rd = session.round;
+			html = esc(e.label);
+			const left = e.required.filter((x) => !rd.found.has(x.n)).length;
+			if (reveal) tipHtml = 'The ones you missed are lit up. Click them to go on.';
+			else if (session.busy) tipHtml = rd.left && rd.left.size ? 'The ones you missed are lit up.' : '';
+			else {
+				tipHtml = (e.note ? e.note + ' ' : '') + (state.level === 'easy' ? `Click every one on the table: <b>${left}</b> to go.` : 'Click every one on the table, then <b>Done</b>.');
+				if (e.optional.length) tipHtml += ' Elements 109–118 count if you click them, but you don’t need them.';
+			}
+		} else if (state.format === 'number') {
+			if (reveal || session.busy || session.dir === 'num') html = `${esc(e.name)}<span class="psym">${e.sym}</span>`;
+			else {
+				html = String(e.n);
+				bigSym = true;
+			}
+			if (reveal) tipHtml = `It’s number <b>${e.n}</b>. Type ${answerOf(e)} to go on.`;
+			else if (!session.busy) tipHtml = session.dir === 'num' ? 'Type its atomic number.' : 'Which element is this? Type its symbol or name.';
+		} else if (state.format === 'click') {
 			html = esc(e.name);
 			if (reveal) tipHtml = `It’s lit up: number ${e.n}. Click it to go on.`;
 			else if (state.level === 'easy' && !session.busy) tipHtml = 'Click it on the table.';
@@ -616,7 +819,7 @@ function renderPrompt() {
 			tipHtml = reveal ? `Type ${answerOf(e)} to go on.` : session.busy ? '' : session.dir === 'name' ? 'Type its name.' : 'Type its symbol.';
 		} else {
 			html = `${esc(e.name)}<span class="psym">${e.sym}</span>`;
-			tipHtml = reveal ? `It’s ${article(catName(e))} <b>${catName(e).toLowerCase()}</b>. Pick it to go on.` : '';
+			tipHtml = reveal ? `It’s ${article(catName(e))} <b>${catName(e).toLowerCase()}</b>${pred(e)}. Pick it to go on.` : '';
 		}
 	} else {
 		eyebrow = FORMAT_LABEL[state.format];
@@ -635,7 +838,9 @@ function renderPrompt() {
 	$('review').hidden = !review;
 	const asking = !!(session && session.current && !review);
 	$('answerForm').hidden = !(asking && typed());
-	$('answer').placeholder = state.format === 'type' ? 'Symbol or name' : session?.dir === 'sym' ? 'Symbol' : 'Name';
+	const askNum = state.format === 'number' && session?.dir === 'num';
+	$('answer').placeholder = askNum ? 'Atomic number' : state.format === 'type' || state.format === 'number' ? 'Symbol or name' : session?.dir === 'sym' ? 'Symbol' : 'Name';
+	$('answer').inputMode = askNum ? 'numeric' : 'text';
 	$('choices').hidden = !(asking && state.format === 'pick');
 	if (asking && state.format === 'pick') renderChoices();
 }
@@ -701,7 +906,9 @@ const FORMAT_HINT = {
 	click: 'You get an element’s name and click it on the table.',
 	type: 'An element lights up on the table and you type its symbol or its name.',
 	name: 'You get a symbol and type the name, or a name and type the symbol.',
-	pick: 'An element lights up and you pick its category from four. Elements 109–118 are left out: their categories are only predicted.',
+	number: 'You get an element and type its atomic number, or a number and type the element’s symbol or name.',
+	pick: 'An element lights up and you pick its category from four.',
+	all: 'Click every element of a kind on the table: each category in turn, then the gases and the liquids at room temperature.',
 };
 const LEVEL_HINT = {
 	click: {
@@ -709,16 +916,24 @@ const LEVEL_HINT = {
 		hard: 'A blank table, and wrong clicks aren’t named. Nothing stays coloured until the end.',
 	},
 	type: {
-		easy: 'The table shows the atomic numbers. Guess as often as you like (Enter with nothing typed leaves it for later), or Show me to see the answer. A name misspelled by a letter or two counts as half a point.',
+		easy: 'The table shows the atomic numbers. Guess as often as you like, Later to come back to it, or Show me (or Enter with nothing typed) to see the answer. A name misspelled by a letter or two counts as half a point.',
 		hard: 'A blank table, one try per element, spelled right. Enter with nothing typed gives up.',
+	},
+	number: {
+		easy: 'The table shows the symbols but not the numbers. Guess as often as you like: a wrong guess tells you to go higher or lower. Later comes back to it; Show me (or Enter with nothing typed) shows the answer.',
+		hard: 'A blank table and one try per element. Enter with nothing typed gives up.',
 	},
 	pick: {
 		easy: 'Pick until you get it right; it counts as given up only if you press Show me.',
 		hard: 'One pick per element.',
 	},
+	all: {
+		easy: 'The table shows the symbols and numbers and counts down how many are left; the round ends when you’ve found them all. A point for each one found, less one for each wrong click.',
+		hard: 'A blank table and no count: press Done (or Enter) when you think you have them all. A point for each one found, less one for each wrong click.',
+	},
 };
 LEVEL_HINT.name = LEVEL_HINT.type;
-const KEYS = '<kbd>←</kbd><kbd>→</kbd> previous / next element (Study) · <kbd>1</kbd>–<kbd>4</kbd> pick a category · <kbd>Enter</kbd> with nothing typed: later (Easy) or give up · <kbd>Esc</kbd> show me';
+const KEYS = '<kbd>←</kbd><kbd>→</kbd> previous / next element (Study) · <kbd>1</kbd>–<kbd>4</kbd> pick a category · <kbd>Enter</kbd> with nothing typed or <kbd>Esc</kbd> show me · <kbd>Shift</kbd>+<kbd>Enter</kbd> later (Easy) · <kbd>Enter</kbd> done (Find them all, Hard)';
 function renderPanel() {
 	for (const [seg, key] of [['modeSeg', 'mode'], ['formatSeg', 'format'], ['levelSeg', 'level']]) {
 		for (const b of $(seg).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === state[key]));
@@ -728,6 +943,11 @@ function renderPanel() {
 	$('modeHint').textContent = MODE_HINT[state.mode];
 	$('formatHint').textContent = FORMAT_HINT[state.format];
 	$('levelHint').textContent = LEVEL_HINT[state.format][state.level];
+	$('predBox').hidden = !usesPredicted();
+	$('predicted').checked = state.predicted;
+	$('predHint').textContent = state.format === 'pick'
+		? 'Off: they’re left out. On: they’re asked, by their predicted categories.'
+		: 'Off: they count if you click them, but you don’t need them. On: you need them too.';
 	$('keysHint').innerHTML = KEYS;
 	const best = state.mode === 'study' ? null : store.get('best', {})[bestKey()];
 	$('best').innerHTML = state.mode === 'study' ? '' : best ? `Best here: <b>${fmtScore(best.score)}/${best.total}</b> in <b>${fmtTime(best.ms)}</b>` : 'No saved result for this selection yet.';
@@ -738,7 +958,9 @@ function renderDock() {
 	$('prevBtn').hidden = $('nextBtn').hidden = !study;
 	const asking = !study && session && session.current && !review;
 	$('skipBtn').hidden = !asking;
-	$('skipBtn').textContent = session?.phase === 'reveal' ? 'Move on' : 'Show me';
+	// Easy typing: leave this one for later, while there's another to go to
+	$('laterBtn').hidden = !(asking && typeEasy() && session.phase !== 'reveal' && !session.busy && session.queue.length);
+	$('skipBtn').textContent = session?.phase === 'reveal' ? 'Move on' : state.format === 'all' && state.level === 'hard' ? 'Done' : 'Show me';
 }
 function renderAll() {
 	renderPrompt();
@@ -767,7 +989,9 @@ function confirmEnd(what, go) {
 	$('confirmYes').onclick = () => close(true);
 	$('confirmNo').onclick = () => close(false);
 }
-const WHAT = { mode: 'Changing the mode', format: 'Changing the questions', level: 'Changing the difficulty', set: 'Changing the set' };
+const WHAT = {
+	mode: 'Changing the mode', format: 'Changing the questions', level: 'Changing the difficulty', set: 'Changing the set', predicted: 'Changing which elements are asked',
+};
 function setSetting(key, v, noStart) {
 	confirmEnd(WHAT[key], () => {
 		state[key] = v;
@@ -782,6 +1006,11 @@ for (const [seg, key] of [['modeSeg', 'mode'], ['formatSeg', 'format'], ['levelS
 		if (b && b.dataset.v !== state[key]) setSetting(key, b.dataset.v);
 	});
 }
+$('predicted').addEventListener('change', (ev) => {
+	const v = ev.target.checked;
+	ev.target.checked = state.predicted; // until it's done: a running test asks first
+	setSetting('predicted', v);
+});
 $('restartBtn').addEventListener('click', () => {
 	if (state.mode === 'study') {
 		studyCur = studyItems[0] || null;
@@ -819,6 +1048,7 @@ $('search').addEventListener('keydown', (ev) => {
 });
 
 /* ---------------- the rest of the controls ---------------- */
+$('answer').addEventListener('input', () => $('answer').classList.remove('is-bad'));
 $('answerForm').addEventListener('submit', (ev) => {
 	ev.preventDefault();
 	submitAnswer($('answer').value);
@@ -828,9 +1058,21 @@ $('pNext').addEventListener('click', () => studyStep(1));
 $('prevBtn').addEventListener('click', () => studyStep(-1));
 $('nextBtn').addEventListener('click', () => studyStep(1));
 $('skipBtn').addEventListener('click', () => skip());
+$('laterBtn').addEventListener('click', () => moveQuestion());
+$('answer').addEventListener('keydown', (ev) => {
+	if (ev.key === 'Enter' && ev.shiftKey) {
+		ev.preventDefault();
+		if (typeEasy()) moveQuestion();
+	}
+});
 $('settingsBtn').addEventListener('click', () => document.body.classList.toggle('sheet-open'));
 $('closeSheet').addEventListener('click', () => document.body.classList.remove('sheet-open'));
+// Find them all, Hard: Enter is Done, unless it's pressing a button: one other than a tile, or a tile reached with Tab
+let tabbed = false;
+document.addEventListener('pointerdown', () => (tabbed = false), true);
+const enterIsDone = (t) => !t.closest?.('button') || (t.classList.contains('el') && !tabbed);
 document.addEventListener('keydown', (ev) => {
+	if (ev.key === 'Tab') tabbed = true;
 	if (ev.metaKey || ev.ctrlKey || ev.altKey || !$('confirm').hidden) return;
 	const inField = ev.target.closest?.('input, textarea, select');
 	if (ev.key === 'Escape') {
@@ -845,6 +1087,9 @@ document.addEventListener('keydown', (ev) => {
 	if (state.mode === 'study' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
 		ev.preventDefault();
 		studyStep(ev.key === 'ArrowLeft' ? -1 : 1);
+	} else if (ev.key === 'Enter' && enterIsDone(ev.target) && state.format === 'all' && state.level === 'hard' && session && session.current && !review) {
+		ev.preventDefault();
+		skip();
 	} else if (state.format === 'pick' && session && session.current && /^[1-4]$/.test(ev.key)) {
 		const k = session.choices[Number(ev.key) - 1];
 		if (k) pickChoice(k);
@@ -852,5 +1097,6 @@ document.addEventListener('keydown', (ev) => {
 });
 
 buildTable();
+requestAnimationFrame(markEdges);
 buildRail();
 startSession();

@@ -6,9 +6,9 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Periodic Table">
-<meta property="og:description" content="Learn the 118 elements: where each one is in the periodic table, its symbol and its category. Study, practice and timed tests.">
+<meta property="og:description" content="Learn the 118 elements: where each one is in the periodic table, its symbol, number and category. Study, practice and timed tests.">
 <title>Periodic Table</title>
-<meta name="description" content="Learn the 118 elements: where each one is in the periodic table, its symbol and its category. Study, practice and timed tests.">
+<meta name="description" content="Learn the 118 elements: where each one is in the periodic table, its symbol, number and category. Study, practice and timed tests.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -236,6 +236,8 @@ body {
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.danger { color: var(--bad); border-color: rgba(255, 122, 107, 0.45); }
 .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.check input { margin: 0; width: 15px; height: 15px; accent-color: var(--scan); }
 .hint kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; color: var(--fg); }
 .best { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .best b { color: var(--bone); font-weight: 600; }
@@ -314,6 +316,10 @@ body {
   /* the table keeps tiles big enough to tap, and scrolls sideways if it has to */
   .board { grid-column: 1; grid-row: 5; container-type: inline-size; overflow-x: auto; justify-items: start; padding-bottom: 4px; }
   .ptable { --t: max(30px, calc((100cqw - 18 * var(--g)) / 18.6)); margin-inline: auto; }
+  /* a fade on each side with more table beyond it */
+  .board { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+  .board.more-left { --fl: 28px; }
+  .board.more-right { --fr: 28px; }
   .catlegend { gap: 1px 8px; }
   .catlegend button { font-size: 9.5px; gap: 4px; }
   .catlegend i { width: 7px; height: 7px; }
@@ -367,7 +373,7 @@ body {
       <div class="review" id="review" hidden>
         <div class="legend">
           <span class="key ok"><i></i><b id="rOk">0</b> <span id="rOkLabel">correct</span></span>
-          <span class="key close" id="rCloseKey" hidden><i></i><b id="rClose">0</b> <span>misspelled (½ point)</span></span>
+          <span class="key close" id="rCloseKey" hidden><i></i><b id="rClose">0</b> <span id="rCloseLabel">misspelled (½ point)</span></span>
           <span class="key bad"><i></i><b id="rBad">0</b> <span id="rBadLabel">missed</span></span>
         </div>
         <p class="rhint">Click any element to see what it is.</p>
@@ -408,9 +414,15 @@ body {
         <button type="button" data-v="click">Click the element</button>
         <button type="button" data-v="type">Type the symbol</button>
         <button type="button" data-v="name">Name ↔ symbol</button>
+        <button type="button" data-v="number">Atomic number</button>
         <button type="button" data-v="pick">Pick the category</button>
+        <button type="button" data-v="all">Find them all</button>
       </div>
       <p class="hint" id="formatHint" style="margin-top:7px"></p>
+      <div id="predBox" hidden>
+        <label class="check"><input type="checkbox" id="predicted"> Include elements 109–118</label>
+        <p class="hint" style="margin-top:4px">Their categories and states are only predicted. <span id="predHint"></span></p>
+      </div>
     </section>
     <section id="levelBox">
       <h3>Difficulty</h3>
@@ -441,6 +453,7 @@ body {
   <div class="dock">
     <button class="btn" id="prevBtn" type="button">← Previous</button>
     <button class="btn" id="nextBtn" type="button">Next →</button>
+    <button class="btn" id="laterBtn" type="button" hidden>Later</button>
     <button class="btn" id="skipBtn" type="button">Show me</button>
     <button class="btn" id="settingsBtn" type="button" aria-controls="panel">Settings</button>
   </div>
