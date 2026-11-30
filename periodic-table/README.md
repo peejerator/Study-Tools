@@ -28,7 +28,9 @@ Find them all lets you click them without needing them. **Include elements 109â€
 asks them by their predicted categories and states, with its own best scores.
 
 **Sets** (down the left): all elements, the first 20 or 36, the main groups (s and p blocks), each period, the
-transition metals (d block) and the lanthanides and actinides (f block).
+transition metals (d block) and the lanthanides and actinides (f block). Sets can be combined, as regions can in
+the geography tools: turn on **Combine sets** (or Ctrl/Cmd-click) and pick Periods 1, 2 and 3, say, or Period 2
+and the transition metals. Each combination keeps its own best scores.
 
 **Easy** shows the atomic numbers on the table and keeps answered elements coloured. It lets you keep guessing
 typed answers or leave one for later (**Later**, or Shift+Enter), and a name misspelled by a letter or two
