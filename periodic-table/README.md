@@ -19,16 +19,19 @@ windows.
   question types. Each way keeps its own best scores.
 - **Pick the category**: an element lights up and you pick its category from four. The wrong choices are the
   ones it's most easily mixed up with.
-- **Find them all**: click every element of a kind on the table, a round for each category and then the gases
-  and the liquids at room temperature. Rounds with nothing to find in the set are left out. A point for each one
+- **Find them all**: click every element of a kind on the table, a round for each category, the named groups
+  (boron group, carbon group, pnictogens, chalcogens; Easy gives the group number) and the gases and the liquids at
+  room temperature. Rounds with nothing to find in the set are left out. A point for each one
   found, less one for each wrong click; Easy counts down how many are left, Hard has you press Done.
 
 Elements 109–118 have only predicted categories and states. By default Pick the category leaves them out and
 Find them all lets you click them without needing them. **Include elements 109–118** (shown for those two)
-asks them by their predicted categories and states, with its own best scores.
+asks them by their predicted categories and states, with its own best scores. The group rounds always need them:
+where they are isn't predicted.
 
-**Sets** (down the left): all elements, the first 20 or 36, the main groups (s and p blocks), each period, the
-transition metals (d block) and the lanthanides and actinides (f block). Sets can be combined, as regions can in
+**Sets** (down the left): all elements, the first 20 or 36, the main groups (s and p blocks), each period, groups
+1, 2 and 13–18 (their names show on hover), and each block: s, p, d (the transition metals) and f (the
+lanthanides and actinides). Sets can be combined, as regions can in
 the geography tools: turn on **Combine sets** (or Ctrl/Cmd-click) and pick Periods 1, 2 and 3, say, or Period 2
 and the transition metals. Each combination keeps its own best scores.
 

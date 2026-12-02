@@ -45,6 +45,10 @@ try {
 const BY_N = new Map(ELEMENTS.map((e) => [e.n, e]));
 
 // The element sets down the left
+// the groups' names, on their buttons in the set list (groups 3–12 are the transition metals' set, the d block)
+const GROUP_SUB = { 1: 'H, alkali metals', 2: 'alkaline earth', 13: 'boron group', 14: 'carbon group', 15: 'pnictogens', 16: 'chalcogens', 17: 'halogens', 18: 'noble gases' };
+// the names Study gives and Find them all asks about: the ones not already a category
+const GROUP_NAME = { 13: 'boron group', 14: 'carbon group', 15: 'pnictogens', 16: 'chalcogens' };
 const SETS = [
 	{ head: 'Elements' },
 	{ id: 'all', label: 'All elements', test: () => true },
@@ -52,10 +56,14 @@ const SETS = [
 	{ id: 'first36', label: 'First 36', sub: 'H–Kr', test: (e) => e.n <= 36 },
 	{ id: 'main', label: 'Main groups', sub: 's & p', test: (e) => e.block === 's' || e.block === 'p' },
 	{ head: 'Periods' },
-	...[1, 2, 3, 4, 5, 6, 7].map((p) => ({ id: 'p' + p, label: 'Period ' + p, test: (e) => e.period === p })),
+	...[1, 2, 3, 4, 5, 6, 7].map((p) => ({ id: 'p' + p, label: 'Period ' + p, half: true, test: (e) => e.period === p })),
+	{ head: 'Groups' },
+	...[1, 2, 13, 14, 15, 16, 17, 18].map((g) => ({ id: 'g' + g, label: 'Group ' + g, tip: GROUP_SUB[g], half: true, test: (e) => e.group === g })),
 	{ head: 'Blocks' },
-	{ id: 'bd', label: 'Transition metals', sub: 'd-block', test: (e) => e.block === 'd' },
-	{ id: 'bf', label: 'Lanthanides & actinides', test: (e) => e.block === 'f' },
+	{ id: 'bs', label: 's-block', tip: 'groups 1–2 and helium', half: true, test: (e) => e.block === 's' },
+	{ id: 'bp', label: 'p-block', tip: 'groups 13–18, but not helium', half: true, test: (e) => e.block === 'p' },
+	{ id: 'bd', label: 'd-block', tip: 'the transition metals, groups 3–12', half: true, test: (e) => e.block === 'd' },
+	{ id: 'bf', label: 'f-block', tip: 'the lanthanides and actinides', half: true, test: (e) => e.block === 'f' },
 ];
 const SET_BY_ID = new Map(SETS.filter((s) => s.id).map((s) => [s.id, s]));
 // Sets can be combined, as regions can in the geography tools: 'p1+p2+p3' is everything in any of them.
@@ -111,13 +119,16 @@ const usesPredicted = () => state.format === 'pick' || state.format === 'all';
 const pred = (e) => (e.predicted ? ' (predicted)' : '');
 const keyOf = (item) => item.id ?? item.n; // an element, or a round of Find them all
 
-// Find them all: a round for each category, and for the gases and the liquids at room temperature
+// Find them all: a round for each category, for the named groups 13–16, and for the gases and the liquids at room
+// temperature
 const PLURAL = {
 	alkali: 'alkali metals', alkaline: 'alkaline earth metals', transition: 'transition metals', post: 'post-transition metals',
 	metalloid: 'metalloids', nonmetal: 'nonmetals', halogen: 'halogens', noble: 'noble gases', lanthanide: 'lanthanides', actinide: 'actinides',
 };
 const ROUNDS = [
 	...Object.keys(PLURAL).map((k) => ({ id: 'cat:' + k, label: 'The ' + PLURAL[k], test: (e) => e.cat === k })),
+	// where an element is isn't predicted, so 109–118 always count in these
+	...Object.entries(GROUP_NAME).map(([g, name]) => ({ id: 'group:' + g, label: 'The ' + name, easyNote: `Group ${g}.`, known: true, test: (e) => e.group === Number(g) })),
 	{ id: 'state:gas', label: 'The gases', note: 'At room temperature.', test: (e) => e.state === 'gas' },
 	{ id: 'state:liquid', label: 'The liquids', note: 'At room temperature.', test: (e) => e.state === 'liquid' },
 ];
@@ -126,7 +137,8 @@ const ROUNDS = [
 function roundsInSet() {
 	return ROUNDS.map((r) => {
 		const hits = ELEMENTS.filter((e) => inSet(e) && r.test(e));
-		return { ...r, required: hits.filter((e) => !e.predicted || state.predicted), optional: hits.filter((e) => e.predicted && !state.predicted) };
+		const need = (e) => r.known || !e.predicted || state.predicted;
+		return { ...r, required: hits.filter(need), optional: hits.filter((e) => !need(e)) };
 	}).filter((r) => r.required.length);
 }
 const inSet = (e) => setOf().test(e);
@@ -349,7 +361,7 @@ function studyStep(dir) {
 	renderAll();
 }
 function describe(e) {
-	const where = e.group ? `Group ${e.group} · Period ${e.period}` : `Period ${e.period} (${e.period === 6 ? 'lanthanides' : 'actinides'})`;
+	const where = e.group ? `Group ${e.group}${GROUP_NAME[e.group] ? ` (${GROUP_NAME[e.group]})` : ''} · Period ${e.period}` : `Period ${e.period} (${e.period === 6 ? 'lanthanides' : 'actinides'})`;
 	const st = e.state[0].toUpperCase() + e.state.slice(1);
 	const alt = e.alt ? ` · also spelled <b>${e.alt.join(', ')}</b>` : '';
 	return `${where} · ${e.block}-block · atomic weight <b>${e.mass}</b>${alt}<br>${st} at room temperature${e.predicted ? ' (predicted)' : ''} · ${sup(e.config)}`;
@@ -824,7 +836,8 @@ function renderPrompt() {
 			if (reveal) tipHtml = 'The ones you missed are lit up. Click them to go on.';
 			else if (session.busy) tipHtml = rd.left && rd.left.size ? 'The ones you missed are lit up.' : '';
 			else {
-				tipHtml = (e.note ? e.note + ' ' : '') + (state.level === 'easy' ? `Click every one on the table: <b>${left}</b> to go.` : 'Click every one on the table, then <b>Done</b>.');
+				const note = [e.note, state.level === 'easy' && e.easyNote].filter(Boolean).join(' ');
+				tipHtml = (note ? note + ' ' : '') + (state.level === 'easy' ? `Click every one on the table: <b>${left}</b> to go.` : 'Click every one on the table, then <b>Done</b>.');
 				if (e.optional.length) tipHtml += ' Elements 109–118 count if you click them, but you don’t need them.';
 			}
 		} else if (state.format === 'number') {
@@ -928,6 +941,8 @@ function buildRail() {
 		const b = document.createElement('button');
 		b.type = 'button';
 		b.innerHTML = `<span>${s.label}${s.sub ? `<small>${s.sub}</small>` : ''}</span><em></em>`;
+		if (s.half) b.className = 'half'; // two to a row: the periods, groups and blocks
+		if (s.tip) b.setAttribute('aria-description', s.tip);
 		b.addEventListener('click', (ev) => {
 			let next = s.id;
 			// Combine on, or Ctrl/Cmd/Shift-click: add the set to the ones chosen, or take it away
@@ -948,7 +963,7 @@ function renderRail() {
 	for (const [id, b] of railButtons) {
 		const s = SET_BY_ID.get(id);
 		b.setAttribute('aria-pressed', String(chosen.includes(id)));
-		b.title = state.mix || id === 'all' ? '' : 'Ctrl/Cmd-click to add it to the sets you have';
+		b.title = [s.tip && s.tip[0].toUpperCase() + s.tip.slice(1), state.mix || id === 'all' ? '' : 'Ctrl/Cmd-click to add it to the sets you have'].filter(Boolean).join('\n');
 		b.querySelector('em').textContent = ELEMENTS.filter((e) => s.test(e) && (state.mode === 'study' || askable(e))).length;
 	}
 }
@@ -963,7 +978,7 @@ const FORMAT_HINT = {
 	name: 'You get a symbol and type the name, or a name and type the symbol.',
 	number: 'You get an element and type its atomic number, or a number and type the element’s symbol or name.',
 	pick: 'An element lights up and you pick its category from four.',
-	all: 'Click every element of a kind on the table: each category in turn, then the gases and the liquids at room temperature.',
+	all: 'Click every element of a kind on the table: each category, the named groups (boron group, carbon group, pnictogens, chalcogens), and the gases and the liquids at room temperature.',
 };
 const LEVEL_HINT = {
 	click: {
@@ -1014,7 +1029,7 @@ function renderPanel() {
 	$('predicted').checked = state.predicted;
 	$('predHint').textContent = state.format === 'pick'
 		? 'Off: they’re left out. On: they’re asked, by their predicted categories.'
-		: 'Off: they count if you click them, but you don’t need them. On: you need them too.';
+		: 'Off: they count if you click them, but you don’t need them. On: you need them too. In the group rounds you always need them: where they are isn’t predicted.';
 	$('keysHint').innerHTML = KEYS;
 	const best = state.mode === 'study' ? null : store.get('best', {})[bestKey()];
 	$('best').innerHTML = state.mode === 'study' ? '' : best ? `Best here: <b>${fmtScore(best.score)}/${best.total}</b> in <b>${fmtTime(best.ms)}</b>` : 'No saved result for this selection yet.';
