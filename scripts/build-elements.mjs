@@ -5,8 +5,9 @@
 // From it: the symbol, name, atomic weight, category (PubChem's "GroupBlock"), state at room temperature and
 // electron configuration. The period, group and block come from the atomic number (the usual 18-column layout,
 // with the lanthanides and actinides, La–Lu and Ac–Lr, in the two rows below). Changes to PubChem's data are in
-// WEIGHT and ALT_NAMES below, each with its reason. PubChem's discovery years are left out: some are wrong
-// (it has aluminium and calcium as known since ancient times).
+// WEIGHT, ALT_NAMES and CONFIG below, each with its reason; the configurations are also put in filling order.
+// PubChem's discovery years are left out: some are wrong (it has aluminium and calcium as known since ancient
+// times).
 //
 //   node scripts/build-elements.mjs              downloads the table from PubChem
 //   node scripts/build-elements.mjs table.json   uses a copy of it
@@ -35,6 +36,31 @@ const ALT_NAMES = {
 	16: ['Sulphur'],
 	55: ['Caesium'],
 };
+// Electron configurations that differ from PubChem's, from NIST's Atomic Spectra Database (ground states of the
+// neutral atoms, which it gives up to hassium, 108). Checked on 2026-12-09: this is the only difference.
+const CONFIG = {
+	103: '[Rn]5f14 7s2 7p1', // PubChem has 6d1; the 2015 measurement of its ionization energy fits 7p1, as NIST has it
+};
+// From rutherfordium (104) on, the configurations are calculated, not measured
+const CONFIG_PREDICTED = (n) => n >= 104;
+// Each configuration is written in the order the subshells fill (the Madelung rule: by n + l, then by n), the
+// way the Aufbau diagram reads. PubChem mixes orders: Cr [Ar]3d5 4s1 but Cu [Ar]4s1 3d10, and from 113 on
+// [Rn]7s2 7p2 5f14 6d10.
+const L = { s: 0, p: 1, d: 2, f: 3 };
+const CORE = { He: 2, Ne: 10, Ar: 18, Kr: 36, Xe: 54, Rn: 86 };
+function tidyConfig(n, raw) {
+	const m = raw.trim().match(/^(?:\[(\w+)\])?\s*(.*)$/);
+	if (m[1] && !CORE[m[1]]) throw new Error(`${n}: unknown core [${m[1]}]`);
+	const subs = m[2].split(/\s+/).filter(Boolean).map((s) => {
+		const x = s.match(/^([1-7])([spdf])(\d+)$/);
+		if (!x) throw new Error(`${n}: can't read "${s}" in "${raw}"`);
+		return { s, n: Number(x[1]), l: L[x[2]], count: Number(x[3]) };
+	});
+	const electrons = (CORE[m[1]] || 0) + subs.reduce((sum, x) => sum + x.count, 0);
+	if (electrons !== n) throw new Error(`${n}: "${raw}" has ${electrons} electrons`);
+	subs.sort((a, b) => a.n + a.l - (b.n + b.l) || a.n - b.n);
+	return (m[1] ? `[${m[1]}]` : '') + subs.map((x) => x.s).join(' ');
+}
 // PubChem's categories, as the page names them, in the order of the legend
 const CATEGORIES = {
 	'Alkali metal': 'alkali',
@@ -91,10 +117,13 @@ const elements = rows.map((r) => {
 	if (NO_STANDARD_WEIGHT(n)) mass = `[${Math.round(Number(r.AtomicWeight))}]`;
 	const predicted = /expected/i.test(r.StandardState) || /predicted|calculated/i.test(r.ElectronConfiguration);
 	const state = r.StandardState.replace(/^Expected to be an? /i, '').toLowerCase();
-	const config = r.ElectronConfiguration.replace(/\s*\((predicted|calculated)\)/i, '').trim();
+	const pubchemConfig = r.ElectronConfiguration.replace(/\s*\((predicted|calculated)\)/i, '').trim();
+	if (CONFIG[n]) console.log(`${r.Symbol}: configuration ${CONFIG[n]} (PubChem has ${pubchemConfig})`);
+	const config = tidyConfig(n, CONFIG[n] || pubchemConfig);
 	return {
 		n, sym: r.Symbol, name: r.Name, ...(ALT_NAMES[n] ? { alt: ALT_NAMES[n] } : {}),
-		mass, cat, ...place(n), state, config, ...(predicted ? { predicted: true } : {}),
+		mass, cat, ...place(n), state, config, ...(CONFIG_PREDICTED(n) ? { configPredicted: true } : {}),
+		...(predicted ? { predicted: true } : {}),
 	};
 });
 elements.sort((a, b) => a.n - b.n);

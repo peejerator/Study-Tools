@@ -60,13 +60,18 @@ Everything is saved in the browser (`ss1.periodic-table.*` in localStorage).
 - Worked out from the atomic number: the period, group and block, in the usual 18-column layout, with La–Lu
   and Ac–Lr in the two rows below.
 
-PubChem's data is changed in three ways:
+PubChem's data is changed in four ways:
 
 - **Atomic weights**: IUPAC's abridged standard atomic weights (2021) where PubChem cuts them short or rounds
   them wrongly. For example, lithium is 6.94, not 7.0, and lead is 207.2, not 207. Elements with no standard
   atomic weight (technetium, promethium, and polonium onwards apart from thorium, protactinium and uranium)
   show the mass number of their longest-lived isotope in brackets, as IUPAC's table does.
 - **Other spellings**: Aluminium, Sulphur and Caesium also count as typed answers.
+- **Electron configurations**: checked against the ground states in
+  [NIST's Atomic Spectra Database](https://physics.nist.gov/PhysRefData/ASD/ionEnergy.html), which go up to
+  hassium (108). They agree apart from lawrencium, which is NIST's `[Rn]5f14 7s2 7p1` (PubChem has 6d1). Each is
+  written in the order the subshells fill (`[Ar]4s2 3d6`), as PubChem does for most of them but not all. From
+  rutherfordium (104) on they're calculated, not measured, and Study marks them "(predicted)".
 - **Left out**: the discovery years, because some are wrong (PubChem gives aluminium and calcium as known since
   ancient times).
 

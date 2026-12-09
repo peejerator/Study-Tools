@@ -364,7 +364,7 @@ function describe(e) {
 	const where = e.group ? `Group ${e.group}${GROUP_NAME[e.group] ? ` (${GROUP_NAME[e.group]})` : ''} · Period ${e.period}` : `Period ${e.period} (${e.period === 6 ? 'lanthanides' : 'actinides'})`;
 	const st = e.state[0].toUpperCase() + e.state.slice(1);
 	const alt = e.alt ? ` · also spelled <b>${e.alt.join(', ')}</b>` : '';
-	return `${where} · ${e.block}-block · atomic weight <b>${e.mass}</b>${alt}<br>${st} at room temperature${e.predicted ? ' (predicted)' : ''} · ${sup(e.config)}`;
+	return `${where} · ${e.block}-block · atomic weight <b>${e.mass}</b>${alt}<br>${st} at room temperature${e.predicted ? ' (predicted)' : ''} · ${sup(e.config)}${e.configPredicted ? ' (predicted)' : ''}`;
 }
 
 /* ---------------- Practice and Test ---------------- */
