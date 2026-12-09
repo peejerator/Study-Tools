@@ -1,7 +1,10 @@
 // Periodic Table: Study, Practice and Test over the 118 elements, in the way of the geography tools (World
 // Capitals' app.js): a set of elements picked on the left, six kinds of question, misses that come back in
 // Practice, and a timed Test whose best score is kept for each set. The elements are data/elements.json
-// (built by scripts/build-elements.mjs from PubChem).
+// (built by scripts/build-elements.mjs from PubChem); the table is drawn by ../js/ptable.js, shared with
+// Electron Configurations.
+import { createTable } from '../js/ptable.js';
+
 const $ = (id) => document.getElementById(id);
 const store = SiteProgress.tool('periodic-table');
 
@@ -193,32 +196,14 @@ function pulsePrompt(kind) {
 }
 
 /* ---------------- the table ---------------- */
-const tiles = new Map();
-function cellOf(e) {
-	// columns: 1 is the period numbers, then groups 1–18; rows: 1 the group numbers, 2–8 periods 1–7, 9 a gap,
-	// 10–11 the lanthanides and actinides
-	if (e.block === 'f') return { col: e.n - (e.period === 6 ? 57 : 89) + 4, row: e.period === 6 ? 10 : 11 };
-	return { col: e.group + 1, row: e.period + 1 };
-}
+let table; // the shared table (../js/ptable.js), drawn by buildTable
+let tiles;
 function buildTable() {
-	const t = $('ptable');
-	const add = (html, cls, col, row, span) => {
-		const d = document.createElement('div');
-		d.className = cls;
-		d.innerHTML = html;
-		d.style.gridColumn = span ? `${col} / ${span}` : col;
-		d.style.gridRow = row;
-		d.setAttribute('aria-hidden', 'true');
-		t.appendChild(d);
-		return d;
-	};
-	for (let g = 1; g <= 18; g++) add(g, 'glabel', g + 1, 1);
-	for (let p = 1; p <= 7; p++) add(p, 'plabel', 1, p + 1);
-	add('57–71', 'slot', 4, 7);
-	add('89–103', 'slot', 4, 8);
-	add('Lanthanides', 'flabel', 2, 10, 4);
-	add('Actinides', 'flabel', 2, 11, 4);
-	const legend = add('', 'catlegend', 4, '2 / 5', 14);
+	table = createTable({ board: $('board'), table: $('ptable'), elements: ELEMENTS, onClick: onTile });
+	tiles = table.tiles;
+	for (const e of ELEMENTS) tiles.get(e.n).style.setProperty('--c', `var(--c-${e.cat})`);
+	// the category legend, in the gap above the transition metals
+	const legend = table.add('', 'catlegend', 4, '2 / 5', 14);
 	legend.removeAttribute('aria-hidden');
 	legend.id = 'catLegend';
 	for (const [k, name] of Object.entries(CATS)) {
@@ -233,30 +218,12 @@ function buildTable() {
 		b.addEventListener('blur', () => focusCat(null));
 		legend.appendChild(b);
 	}
-	for (const e of ELEMENTS) {
-		const b = document.createElement('button');
-		b.type = 'button';
-		b.className = 'el';
-		const { col, row } = cellOf(e);
-		b.style.gridColumn = col;
-		b.style.gridRow = row;
-		b.style.setProperty('--c', `var(--c-${e.cat})`);
-		b.innerHTML = `<span class="num">${e.n}</span><span class="sym">${e.sym}</span><span class="nm">${e.name}</span>`;
-		b.addEventListener('click', () => onTile(e));
-		t.appendChild(b);
-		tiles.set(e.n, b);
-	}
 }
 function focusCat(k) {
-	$('ptable').classList.toggle('focus-cat', !!k);
+	$('ptable').classList.toggle('focus', !!k);
 	for (const e of ELEMENTS) tiles.get(e.n).classList.toggle('hl', e.cat === k);
 }
-function flash(n, kind) {
-	const b = tiles.get(n);
-	b.classList.remove('flash-ok', 'flash-bad', 'flash-close');
-	void b.offsetWidth; // restart the animation
-	b.classList.add('flash-' + kind);
-}
+const flash = (n, kind) => table.flash(n, kind);
 // how a tile looks now
 function renderTable() {
 	const study = state.mode === 'study' && !review;
@@ -310,37 +277,8 @@ function renderTable() {
 		const label = study || review || (showSym && showNum) ? `${e.name}, ${e.n}` : showSym ? e.name : showNum ? `Element ${e.n}` : 'Element';
 		b.setAttribute('aria-label', label);
 	}
-	followTile();
+	table.follow();
 }
-// On phones the table is wider than the screen and scrolls sideways (the tiles stay big enough to tap). When the
-// lit or selected tile changes, it's scrolled into view; a fade marks each side with more table beyond it.
-let followed = null;
-function followTile() {
-	const board = $('board');
-	const t = $('ptable').querySelector('.el.lit, .el.sel');
-	const n = t ? [...tiles].find(([, b]) => b === t)[0] : null;
-	if (n === followed) return;
-	followed = n;
-	if (!t || board.scrollWidth <= board.clientWidth) return;
-	const bb = board.getBoundingClientRect();
-	const tb = t.getBoundingClientRect();
-	const pad = 24;
-	if (tb.left < bb.left + pad || tb.right > bb.right - pad) {
-		board.scrollTo({ left: board.scrollLeft + tb.left - bb.left - (bb.width - tb.width) / 2, behavior: 'smooth' });
-	}
-}
-function markEdges() {
-	const board = $('board');
-	const max = board.scrollWidth - board.clientWidth;
-	board.classList.toggle('more-left', max > 1 && board.scrollLeft > 1);
-	board.classList.toggle('more-right', max > 1 && board.scrollLeft < max - 1);
-}
-$('board').addEventListener('scroll', markEdges, { passive: true });
-addEventListener('resize', () => {
-	markEdges();
-	followed = null; // after a turn of the phone, find it again
-	followTile();
-});
 
 /* ---------------- Study ---------------- */
 let studyItems = [], studyCur = null;
@@ -364,7 +302,7 @@ function describe(e) {
 	const where = e.group ? `Group ${e.group}${GROUP_NAME[e.group] ? ` (${GROUP_NAME[e.group]})` : ''} · Period ${e.period}` : `Period ${e.period} (${e.period === 6 ? 'lanthanides' : 'actinides'})`;
 	const st = e.state[0].toUpperCase() + e.state.slice(1);
 	const alt = e.alt ? ` · also spelled <b>${e.alt.join(', ')}</b>` : '';
-	return `${where} · ${e.block}-block · atomic weight <b>${e.mass}</b>${alt}<br>${st} at room temperature${e.predicted ? ' (predicted)' : ''} · ${sup(e.config)}${e.configPredicted ? ' (predicted)' : ''}`;
+	return `${where} · ${e.block}-block · atomic weight <b>${e.mass}</b>${alt}<br>${st} at room temperature${e.predicted ? ' (predicted)' : ''} · <a href="../electron-config/index.html?el=${e.n}" title="Its orbital boxes and how they fill, in Electron Configurations">${sup(e.config)}</a>${e.configPredicted ? ' (predicted)' : ''}`;
 }
 
 /* ---------------- Practice and Test ---------------- */
@@ -1189,6 +1127,5 @@ document.addEventListener('keydown', (ev) => {
 });
 
 buildTable();
-requestAnimationFrame(markEdges);
 buildRail();
 startSession();

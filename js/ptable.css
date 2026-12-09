@@ -1,0 +1,63 @@
+/* The periodic table's look, shared by Periodic Table and Electron Configurations (with js/ptable.js). The page
+   supplies the colours (--bg-lift, --line, --line-strong, --fg, --muted, --bone, --scan, --ok, --bad, --close,
+   --f-mono) and puts the .ptable in a .board that is a size container. Each tile's own colour is --c. */
+.ptable {
+  /* one tile's size: as big as fits the space, up to 66px */
+  --g: 3px;
+  --t: min(66px, calc((100cqw - 18 * var(--g)) / 18.6), calc((100cqh - 10 * var(--g)) / 9.85));
+  display: grid; gap: var(--g);
+  grid-template-columns: calc(var(--t) * 0.6) repeat(18, var(--t));
+  grid-template-rows: calc(var(--t) * 0.5) repeat(7, var(--t)) calc(var(--t) * 0.35) repeat(2, var(--t));
+  user-select: none; -webkit-user-select: none;
+}
+.glabel, .plabel, .flabel { font-family: var(--f-mono); font-size: calc(var(--t) * 0.2); color: var(--muted); display: grid; place-items: center; }
+.glabel { align-items: end; padding-bottom: 2px; }
+.flabel { grid-column: 2 / 4; justify-items: end; padding-right: 6px; font-size: calc(var(--t) * 0.17); text-align: right; line-height: 1.2; }
+.el, .slot {
+  position: relative; box-sizing: border-box; margin: 0; padding: 0; min-width: 0;
+  font: inherit; color: var(--fg); background: var(--bg-lift); border: 1px solid var(--line); border-radius: calc(var(--t) * 0.1);
+  display: grid; place-items: center; cursor: pointer;
+  transition: background-color .2s, border-color .2s, opacity .2s, box-shadow .2s;
+}
+.slot { cursor: default; background: transparent; border-style: dashed; font-family: var(--f-mono); font-size: calc(var(--t) * 0.17); color: var(--muted); }
+.el .num { position: absolute; top: calc(var(--t) * 0.05); left: calc(var(--t) * 0.08); font-family: var(--f-mono); font-size: calc(var(--t) * 0.19); color: var(--muted); line-height: 1; }
+.el .sym { font-weight: 700; font-size: calc(var(--t) * 0.4); line-height: 1; margin-top: calc(var(--t) * 0.06); }
+.el .nm { position: absolute; bottom: calc(var(--t) * 0.05); left: 1px; right: 1px; font-size: calc(var(--t) * 0.135); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1; }
+@container (max-width: 960px) { .el .nm { display: none; } }
+.el:hover { border-color: var(--line-strong); }
+.el:focus-visible { outline: 2px solid var(--scan); outline-offset: 1px; z-index: 1; }
+/* each tile in its own colour (--c): Periodic Table's categories, Electron Configurations' blocks */
+.ptable.colored .el { background: color-mix(in srgb, var(--c) 16%, var(--bg-lift)); border-color: color-mix(in srgb, var(--c) 42%, var(--line)); }
+.ptable.colored .el .sym { color: color-mix(in srgb, var(--c) 55%, var(--bone)); }
+.ptable.colored .el:hover { border-color: var(--c); }
+/* in a question: what's not asked about yet stays blank */
+.el .num, .el .sym, .el .nm { transition: opacity .2s; }
+.el.no-sym .sym, .el.no-sym .nm { opacity: 0; }
+.el.no-num .num { opacity: 0; }
+.el.out { opacity: 0.22; }
+.ptable.colored .el.out { opacity: 0.28; }
+/* right, wrong and nearly: over the tile's own colour too */
+.ptable .el.ok { background: color-mix(in srgb, var(--ok) 22%, var(--bg-lift)); border-color: var(--ok); }
+.ptable .el.bad { background: color-mix(in srgb, var(--bad) 22%, var(--bg-lift)); border-color: var(--bad); }
+.ptable .el.close { background: color-mix(in srgb, var(--close) 22%, var(--bg-lift)); border-color: var(--close); }
+.ptable .el.ok .sym, .ptable .el.bad .sym, .ptable .el.close .sym { color: var(--fg); }
+.el.lit { border-color: var(--scan) !important; box-shadow: 0 0 0 2px var(--scan), 0 0 18px rgba(111, 208, 232, 0.45); z-index: 2; animation: lit 1.6s ease-in-out infinite; }
+@keyframes lit { 50% { box-shadow: 0 0 0 2px var(--scan), 0 0 6px rgba(111, 208, 232, 0.2); } }
+.el.sel { border-color: var(--scan) !important; box-shadow: 0 0 0 2px var(--scan); z-index: 2; }
+.el.flash-ok { animation: flash-ok .6s; }
+.el.flash-bad { animation: flash-bad .6s; }
+.el.flash-close { animation: flash-close .6s; }
+@keyframes flash-ok { 0%, 40% { background: var(--ok); } }
+@keyframes flash-bad { 0%, 40% { background: var(--bad); } }
+@keyframes flash-close { 0%, 40% { background: var(--close); } }
+/* hovering a legend entry picks out its elements (.hl) and fades the rest */
+.ptable.focus .el:not(.hl) { opacity: 0.18; }
+
+@media (max-width: 1100px) {
+  /* the table keeps tiles big enough to tap, and scrolls sideways if it has to */
+  .ptable { --t: max(30px, calc((100cqw - 18 * var(--g)) / 18.6)); margin-inline: auto; }
+  /* a fade on each side with more table beyond it */
+  .board { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+  .board.more-left { --fl: 28px; }
+  .board.more-right { --fr: 28px; }
+}

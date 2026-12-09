@@ -1,8 +1,8 @@
 # Study Tools
 
-Interactive tools for learning the world and the elements: every country's capital, where every country is, every flag and currency, the states and provinces of each country, and the periodic table. Each one has a Study mode, a Practice mode that brings your misses back, and a timed Test, all in the browser, with no account.
+Interactive tools for learning the world and the elements: every country's capital, where every country is, every flag and currency, the states and provinces of each country, the periodic table and electron configurations. Each one has a Study mode, a Practice mode that brings your misses back, and a timed Test, all in the browser, with no account.
 
-This is a fork of [SampleSize_1's Geography Tools](https://github.com/SampleSize1/Geography-Tools) (MIT), with my own changes and additions (World Currencies and Periodic Table). **Use them at [patrickcanady.com/tools](https://patrickcanady.com/tools/).**
+This is a fork of [SampleSize_1's Geography Tools](https://github.com/SampleSize1/Geography-Tools) (MIT), with my own changes and additions (World Currencies, Periodic Table and Electron Configurations). **Use them at [patrickcanady.com/tools](https://patrickcanady.com/tools/).**
 
 ### Geography
 
@@ -19,6 +19,7 @@ This is a fork of [SampleSize_1's Geography Tools](https://github.com/SampleSize
 | Tool | What you learn | Code |
 | --- | --- | --- |
 | Periodic Table | The 118 elements: where each is in the table, its symbol and its category | [`periodic-table/`](periodic-table/) |
+| Electron Configurations | How the electrons fill each element: configurations, orbital boxes, the filling order and ions | [`electron-config/`](electron-config/) |
 
 Each tool's folder has its own README: what it covers, its files and where its data comes from.
 
@@ -36,7 +37,7 @@ Then open a tool's folder, such as http://localhost:8000/capital-atlas/. Serve t
 
 ## How it's put together
 
-World Capitals is the base. World Countries and World Flags are its page and code with another subject: they run [`capital-atlas/app.js`](capital-atlas/app.js), and everything that differs between the three is in [`capital-atlas/subjects.js`](capital-atlas/subjects.js). States & Provinces has its own code, and draws its globe with World Capitals' map files so the two show the same borders. A change to World Capitals' code changes all three map tools. Periodic Table has its own code and uses only the shared `js/` files.
+World Capitals is the base. World Countries and World Flags are its page and code with another subject: they run [`capital-atlas/app.js`](capital-atlas/app.js), and everything that differs between the three is in [`capital-atlas/subjects.js`](capital-atlas/subjects.js). States & Provinces has its own code, and draws its globe with World Capitals' map files so the two show the same borders. A change to World Capitals' code changes all three map tools. Periodic Table has its own code and uses only the shared `js/` files. Electron Configurations has its own code too, and uses Periodic Table's elements and the table they share (`js/ptable.js`).
 
 | Shared file | What it is |
 | --- | --- |
@@ -45,6 +46,7 @@ World Capitals is the base. World Countries and World Flags are its page and cod
 | `capital-atlas/data/` | The countries, their shapes at four levels of detail, lakes, rivers and seas; all four tools use them |
 | `scripts/` | Rebuild the data files: World Capitals' map files from Natural Earth, World Currencies' currencies, Periodic Table's elements (instructions at the top of each file) |
 | `js/progress.js` | Saves progress and best scores in the browser (localStorage) |
+| `js/ptable.js`, `js/ptable.css` | The periodic table drawn as buttons, for Periodic Table and Electron Configurations |
 | `js/language.js` | Languages: picks one (a `?lang=` link, the one picked before, the browser's), the menu, and the text in it |
 
 ## Licences and credits
@@ -54,7 +56,7 @@ World Capitals is the base. World Countries and World Flags are its page and cod
 - **Flags**: [country-flags](https://github.com/hjnilsson/country-flags) (from Wikimedia Commons) and [flag-icons](https://github.com/lipis/flag-icons) (MIT), see [`flag-atlas/flags/LICENSES.md`](flag-atlas/flags/LICENSES.md).
 - **States and provinces**: Natural Earth (public domain), [geoBoundaries](https://www.geoboundaries.org/) (licence by country: public domain, CC BY or ODbL) and OpenStreetMap (ODbL), see [States & Provinces' README](state-atlas/README.md#licences-and-credits).
 - **Names in other languages**: see [`capital-atlas/lang/LICENSES.md`](capital-atlas/lang/LICENSES.md).
-- **Elements**: [PubChem](https://pubchem.ncbi.nlm.nih.gov/periodic-table/) (NIH, public domain), with some atomic weights from IUPAC; see [Periodic Table's README](periodic-table/README.md#data).
+- **Elements**: [PubChem](https://pubchem.ncbi.nlm.nih.gov/periodic-table/) (NIH, public domain), with some atomic weights from IUPAC and configurations checked against [NIST](https://physics.nist.gov/PhysRefData/ASD/ionEnergy.html); see [Periodic Table's README](periodic-table/README.md#data).
 - **d3-geo, d3-array and topojson-client** by Mike Bostock: ISC, see the [licenses](licenses/) folder.
 
 ## Updates and feedback
