@@ -2,12 +2,13 @@
 
 Learn the 118 elements: where each one is in the periodic table, its symbol, its number and its category. It
 looks and works like the geography tools (Study, Practice, Test, Easy and Hard), but has its own code. It uses
-only the shared `../js/` files: saved progress, the folded setting explanations, and the Preferences and Keys
-windows.
+only the shared `../js/` files: saved progress, the folded setting explanations, the Preferences and Keys
+windows, and the table itself (`ptable.js` and `ptable.css`, which Electron Configurations draws its table with too).
 
 
 - **Study**: click any element, or step through the set with the arrows, to see its name, symbol, number,
-  category, group, period, block, atomic weight, state at room temperature and electron configuration. The
+  category, group, period, block, atomic weight, state at room temperature and electron configuration (a link to
+  it in [Electron Configurations](../electron-config/), with its orbital boxes). The
   legend above the transition metals colours the table by category. Hover one to pick out its elements.
 - **Click the element**: you get an element's name and click it on the table.
 - **Type the symbol**: an element lights up on a blank table and you type its symbol or its name.
